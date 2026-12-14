@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<title>CRF and CCT IOP Calculator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme:light; --ink:#1d2a33; --muted:#5b6b75; --line:#d5dde2; --accent:#2f7fb3; --soft:#eef5fa; --warn:#9a5b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Helvetica Neue", Arial, sans-serif; color:var(--ink); background:#fafcfd; }
+  header { padding:18px 28px 6px; }
+  h1 { margin:0; font-size:24px; }
+  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  main { padding:10px 28px 28px; display:grid; gap:18px; max-width:1100px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h2 { margin:0 0 4px; font-size:18px; }
+  .card p.how { margin:0 0 12px; color:var(--muted); font-size:13px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:8px 10px; text-align:left; font-size:16px; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  td.eye { font-weight:700; width:60px; }
+  input { width:110px; font-size:22px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  input:focus { outline:2px solid var(--accent); border-color:var(--accent); }
+  .out { font-size:28px; font-weight:700; color:var(--accent); min-width:90px; display:inline-block; }
+  .delta { font-size:13px; color:var(--muted); display:block; }
+  select { font-size:15px; padding:5px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  button { font-size:15px; padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); }
+  .chartline { font-family:Menlo, Consolas, monospace; font-size:15px; background:var(--soft); padding:10px 12px; border-radius:6px; flex:1; min-width:300px; }
+  .note { font-size:13px; color:var(--muted); line-height:1.5; }
+  .warn { color:var(--warn); font-size:13px; }
+  details summary { cursor:pointer; font-weight:600; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CRF and CCT IOP Calculator</h1>
+  <div class="sub">Type the values for each eye. Results update as you type. This page works offline, saves nothing, and sends nothing anywhere.</div>
+</header>
+<main>
+
+<section class="card">
+  <h2>CRF Estimate (from the ORA's CH and IOPg)</h2>
+  <p class="how">CRF estimate = <span id="crfEq"></span>. Same equation as the CRF Estimate column in the CH Study Master.</p>
+  <table>
+    <tr><th></th><th>CH (mmHg)</th><th>IOPg (mmHg)</th><th>CRF estimate</th></tr>
+    <tr><td class="eye">OD</td><td><input id="ch_od" inputmode="decimal"></td><td><input id="iopg_od" inputmode="decimal"></td><td><span class="out" id="crf_od">-</span></td></tr>
+    <tr><td class="eye">OS</td><td><input id="ch_os" inputmode="decimal"></td><td><input id="iopg_os" inputmode="decimal"></td><td><span class="out" id="crf_os">-</span></td></tr>
+  </table>
+  <p class="warn">This is an estimate. The clinic's ORA G3 doesn't report CRF, and Reichert doesn't publish its calibration. The constant (minus 3.1) was solved from published ORA data, so values should be close to a true ORA CRF, but treat them as estimates.</p>
+</section>
+
+<section class="card">
+  <h2>CCT Corrected IOP (from Goldmann IOP and pachymetry)</h2>
+  <p class="how">Formula:
+    <select id="formula">
+      <option value="pachmate" selected>Pachmate table (based on Ehlers 1975): 545 µm = 0, from +7 at 445 µm to minus 7 at 645 µm</option>
+      <option value="kohlhaas">Kohlhaas 2006 (Dresden table): correction = 23.28 minus 0.0423 x CCT</option>
+      <option value="ehlers">Ehlers 1975: correction = 0.071 x [520 minus CCT + 0.562 x (GAT minus 20)] x [0.012 x (GAT minus 20) + 1]</option>
+    </select>
+  </p>
+  <table>
+    <tr><th></th><th>GAT IOP (mmHg)</th><th>CCT (µm)</th><th>Corrected IOP</th></tr>
+    <tr><td class="eye">OD</td><td><input id="gat_od" inputmode="decimal"></td><td><input id="cct_od" inputmode="numeric"></td><td><span class="out" id="cor_od">-</span><span class="delta" id="d_od"></span></td></tr>
+    <tr><td class="eye">OS</td><td><input id="gat_os" inputmode="decimal"></td><td><input id="cct_os" inputmode="numeric"></td><td><span class="out" id="cor_os">-</span><span class="delta" id="d_os"></span></td></tr>
+  </table>
+  <p class="warn" id="cctWarn"></p>
+</section>
+
+<section class="card">
+  <h2>Copy for the Chart</h2>
+  <div class="row">
+    <div class="chartline" id="chartline">Type values above.</div>
+    <button id="copy">Copy</button>
+    <button class="ghost" id="clear">Clear for next patient</button>
+  </div>
+  <p class="note" id="copied"></p>
+</section>
+
+<section class="card">
+  <details>
+    <summary>How these numbers differ, and sources</summary>
+    <div class="note">
+      <p><b>IOPcc is not a CCT corrected IOP.</b> The ORA calculates IOPcc from its own two pressure readings (P1 and P2) to reduce the effect of the cornea's biomechanical properties. It doesn't use pachymetry. A CCT corrected IOP adjusts the Goldmann reading for corneal thickness using a formula. The two often disagree, so keep them in separate fields.</p>
+      <p><b>CRF estimate.</b> The ORA defines CH = P1 minus P2 and CRF = P1 minus 0.7 x P2 (Luce, J Cataract Refract Surg 2005;31:156 to 162, and Reichert's patent US7798962, which gives k = 0.7). With IOPg taken as the average of P1 and P2, CRF works out to 0.3 x IOPg + 0.85 x CH plus a constant. The patent's final equation has an additive constant (minus 6.12) and a scale factor, and the IOPg calibration adds another term that isn't published, so the constant was solved from published ORA means of CH, CRF, and IOPg on the same eyes: Am J Ophthalmol 2010 (PMC2912963), two groups, minus 3.08 each, and Zareei et al., Med Hypothesis Discov Innov Ophthalmol 2018;7:68 to 72 (PMC6146241), minus 3.07 and minus 3.09. The constant used here is <span id="crfC"></span>.</p>
+      <p><b>CCT corrections.</b> The default is the correction table supplied with the Pachmate pachymeter, based on Ehlers 1975 (0 at 545 µm, from +7 mmHg at 445 µm to minus 7 mmHg at 645 µm). Each row covers its 10 µm band (540 to 549 µm uses the 545 row), and CCT outside 440 to 649 µm gets no correction. Kohlhaas M, et al. Arch Ophthalmol 2006;124:471 to 476 (intracameral pressure during cataract surgery, linear Dresden correction table, zero at about 550 µm). Ehlers N, et al. Acta Ophthalmol 1975;53:34 to 43 (zero at 520 µm, optical pachymetry). The Kohlhaas and Ehlers equations as given in Wachtl J, et al. JAMA Ophthalmol 2017;135:601 to 608, Table 1. In the Ocular Hypertension Treatment Study, correcting IOP for CCT did not improve glaucoma risk prediction over using measured IOP and CCT separately (Brandt JD, et al. Ophthalmology 2012;119:437 to 442).</p>
+      <p>Clinical judgment only. Not a diagnostic device.</p>
+    </div>
+  </details>
+</section>
+
+</main>
+<script>
+// CRF estimate coefficients. Keep these the same as Settings rows 58 to 60 in CH Study Master.xlsx.
+const CRF_IOPG = 0.3, CRF_CH = 0.85, CRF_CONST = -3.1;
+
+const $ = id => document.getElementById(id);
+const num = id => { const v = $(id).value.trim().replace(",", "."); return v === "" || isNaN(v) ? null : parseFloat(v); };
+const r1 = x => (Math.round(x * 10) / 10).toFixed(1);
+$("crfEq").textContent = `${CRF_IOPG} x IOPg + ${CRF_CH} x CH` + (CRF_CONST ? (CRF_CONST < 0 ? ` minus ${-CRF_CONST}` : ` + ${CRF_CONST}`) : "");
+$("crfC").textContent = CRF_CONST;
+
+// Pachmate correction table (based on Ehlers 1975). Each row covers its 10 µm band,
+// for example 540 to 549 µm uses the 545 row.
+const PACHMATE = {445:7,455:6,465:6,475:5,485:4,495:4,505:3,515:2,525:1,535:1,545:0,
+  555:-1,565:-1,575:-2,585:-3,595:-4,605:-4,615:-5,625:-6,635:-6,645:-7};
+function correction(gat, cct) {
+  const f = $("formula").value;
+  if (f === "pachmate") {
+    if (cct < 440 || cct >= 650) return null;  // outside the table: no correction
+    return PACHMATE[Math.floor((cct - 440) / 10) * 10 + 445];
+  }
+  if (f === "kohlhaas") return 23.28 - 0.0423 * cct;
+  return 0.071 * (520 - cct + 0.562 * (gat - 20)) * (0.012 * (gat - 20) + 1);
+}
+
+function update() {
+  const parts = [];
+  const crf = {}, cor = {};
+  let warn = "";
+  for (const eye of ["od", "os"]) {
+    const ch = num("ch_" + eye), iopg = num("iopg_" + eye);
+    if (ch !== null && iopg !== null) { crf[eye] = r1(CRF_IOPG * iopg + CRF_CH * ch + CRF_CONST); $("crf_" + eye).textContent = crf[eye]; }
+    else $("crf_" + eye).textContent = "-";
+
+    const gat = num("gat_" + eye), cct = num("cct_" + eye);
+    if (gat !== null && cct !== null) {
+      const d = correction(gat, cct);
+      if (d === null) { $("cor_" + eye).textContent = "-"; $("d_" + eye).textContent = "CCT outside the table (440 to 649 µm)"; continue; }
+      cor[eye] = r1(gat + d);
+      $("cor_" + eye).textContent = cor[eye];
+      $("d_" + eye).textContent = (d >= 0 ? "+" : "") + r1(d) + " mmHg";
+      if (cct < 400 || cct > 700) warn = "A CCT outside 400 to 700 µm is unusual. Check the entry.";
+    } else { $("cor_" + eye).textContent = "-"; $("d_" + eye).textContent = ""; }
+  }
+  $("cctWarn").textContent = warn;
+  const name = {pachmate:"Pachmate/Ehlers table", kohlhaas:"Kohlhaas", ehlers:"Ehlers formula"}[$("formula").value];
+  if (crf.od || crf.os) parts.push(`CRF (est) OD ${crf.od || "-"} OS ${crf.os || "-"}`);
+  if (cor.od || cor.os) parts.push(`CCT corrected IOP (${name}) OD ${cor.od || "-"} OS ${cor.os || "-"} mmHg`);
+  $("chartline").textContent = parts.length ? parts.join("; ") : "Type values above.";
+  $("copied").textContent = "";
+}
+
+document.querySelectorAll("input, select").forEach(el => el.addEventListener("input", update));
+$("copy").addEventListener("click", () => {
+  const text = $("chartline").textContent;
+  const done = () => $("copied").textContent = "Copied. Paste into the chart.";
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+  function fallback() {
+    const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); done(); } catch (e) { $("copied").textContent = "Select the text and press Cmd+C."; }
+    t.remove();
+  }
+});
+$("clear").addEventListener("click", () => { document.querySelectorAll("input").forEach(i => i.value = ""); update(); $("ch_od").focus(); });
+update();
+</script>
+</body>
+</html>
