@@ -27,7 +27,7 @@
   .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
   button { font-size:15px; padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
   button.ghost { background:#fff; color:var(--accent); }
-  .chartline { font-family:Menlo, Consolas, monospace; font-size:15px; background:var(--soft); padding:10px 12px; border-radius:6px; flex:1; min-width:300px; white-space:pre-line; }
+  .chartline { font-family:Menlo, Consolas, monospace; font-size:15px; background:var(--soft); padding:10px 12px; border-radius:6px; flex:1; min-width:300px; white-space:pre; overflow-x:auto; }
   .note { font-size:13px; color:var(--muted); line-height:1.5; }
   .warn { color:var(--warn); font-size:13px; }
   details summary { cursor:pointer; font-weight:600; font-size:14px; }
@@ -41,12 +41,12 @@
 <main>
 
 <section class="card">
-  <h2>CRF Estimate (from the ORA's CH and IOPg)</h2>
+  <h2>ORA Values and CRF Estimate</h2>
   <p class="how">CRF estimate = <span id="crfEq"></span>. Same equation as the CRF Estimate column in the CH Study Master.</p>
   <table>
-    <tr><th></th><th>CH (mmHg)</th><th>IOPg (mmHg)</th><th>CRF estimate</th></tr>
-    <tr><td class="eye">OD</td><td><input id="ch_od" inputmode="decimal"></td><td><input id="iopg_od" inputmode="decimal"></td><td><span class="out" id="crf_od">-</span></td></tr>
-    <tr><td class="eye">OS</td><td><input id="ch_os" inputmode="decimal"></td><td><input id="iopg_os" inputmode="decimal"></td><td><span class="out" id="crf_os">-</span></td></tr>
+    <tr><th></th><th>IOPcc (mmHg)</th><th>CH (mmHg)</th><th>IOPg (mmHg)</th><th>CRF estimate</th></tr>
+    <tr><td class="eye">OD</td><td><input id="iopcc_od" inputmode="decimal"></td><td><input id="ch_od" inputmode="decimal"></td><td><input id="iopg_od" inputmode="decimal"></td><td><span class="out" id="crf_od">-</span></td></tr>
+    <tr><td class="eye">OS</td><td><input id="iopcc_os" inputmode="decimal"></td><td><input id="ch_os" inputmode="decimal"></td><td><input id="iopg_os" inputmode="decimal"></td><td><span class="out" id="crf_os">-</span></td></tr>
   </table>
   <p class="warn">This is an estimate. The clinic's ORA G3 doesn't report CRF, and Reichert doesn't publish its calibration. The constant (minus 3.1) was solved from published ORA data, so values should be close to a true ORA CRF, but treat them as estimates.</p>
 </section>
@@ -135,7 +135,15 @@ function update() {
     } else { $("cor_" + eye).textContent = "-"; $("d_" + eye).textContent = ""; }
   }
   $("cctWarn").textContent = warn;
-  const name = {pachmate:"Pachmate/Ehlers table", kohlhaas:"Kohlhaas", ehlers:"Ehlers formula"}[$("formula").value];
+  const ora = {};
+  for (const k of ["iopcc", "ch", "iopg"]) ora[k] = ["od", "os"].map(e => { const v = num(k + "_" + e); return v === null ? "__" : String(v); });
+  if (Object.values(ora).some(a => a.some(v => v !== "__"))) {
+    const t = new Date(), pad = n => String(n).padStart(2, "0");
+    const first = `ORA (${t.getFullYear()}/${pad(t.getMonth() + 1)}/${pad(t.getDate())}): `;
+    const sp = " ".repeat(first.length);
+    const ln = (label, a) => `${label} ${a[0]} mmHg right; ${a[1]} mmHg left`;
+    parts.push(first + ln("IOPcc", ora.iopcc) + "\n" + sp + ln("CH", ora.ch) + "\n" + sp + ln("IOPg", ora.iopg));
+  }
   if (crf.od || crf.os) parts.push(`CRF (est) OD ${crf.od || "-"} OS ${crf.os || "-"}`);
   if (cor.od || cor.os) parts.push(`CCT-corrected GAT: ${cor.od || "__"} mmHg right; ${cor.os || "__"} mmHg left`);
   $("chartline").textContent = parts.length ? parts.join("\n") : "Type values above.";
@@ -154,7 +162,7 @@ $("copy").addEventListener("click", () => {
     t.remove();
   }
 });
-$("clear").addEventListener("click", () => { document.querySelectorAll("input").forEach(i => i.value = ""); update(); $("ch_od").focus(); });
+$("clear").addEventListener("click", () => { document.querySelectorAll("input").forEach(i => i.value = ""); update(); $("iopcc_od").focus(); });
 update();
 </script>
 </body>
