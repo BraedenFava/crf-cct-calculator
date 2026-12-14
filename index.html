@@ -27,7 +27,7 @@
   .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
   button { font-size:15px; padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
   button.ghost { background:#fff; color:var(--accent); }
-  .chartline { font-family:Menlo, Consolas, monospace; font-size:15px; background:var(--soft); padding:10px 12px; border-radius:6px; flex:1; min-width:300px; }
+  .chartline { font-family:Menlo, Consolas, monospace; font-size:15px; background:var(--soft); padding:10px 12px; border-radius:6px; flex:1; min-width:300px; white-space:pre-line; }
   .note { font-size:13px; color:var(--muted); line-height:1.5; }
   .warn { color:var(--warn); font-size:13px; }
   details summary { cursor:pointer; font-weight:600; font-size:14px; }
@@ -137,8 +137,8 @@ function update() {
   $("cctWarn").textContent = warn;
   const name = {pachmate:"Pachmate/Ehlers table", kohlhaas:"Kohlhaas", ehlers:"Ehlers formula"}[$("formula").value];
   if (crf.od || crf.os) parts.push(`CRF (est) OD ${crf.od || "-"} OS ${crf.os || "-"}`);
-  if (cor.od || cor.os) parts.push(`CCT corrected IOP (${name}) OD ${cor.od || "-"} OS ${cor.os || "-"} mmHg`);
-  $("chartline").textContent = parts.length ? parts.join("; ") : "Type values above.";
+  if (cor.od || cor.os) parts.push(`CCT-corrected GAT: ${cor.od || "__"} mmHg right; ${cor.os || "__"} mmHg left`);
+  $("chartline").textContent = parts.length ? parts.join("\n") : "Type values above.";
   $("copied").textContent = "";
 }
 
